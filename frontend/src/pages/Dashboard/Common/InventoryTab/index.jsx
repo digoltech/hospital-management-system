@@ -28,6 +28,7 @@ const InventoryTab = () => {
             isOpen={isAddModalOpen}
             onClose={() => setIsAddModalOpen(false)}
             refresh={() => setRefresh(!refresh)}
+            onItemAdded={() => setRefresh(!refresh)}
           />
         ) : null}
         {role === 'admin' && (

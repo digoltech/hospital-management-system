@@ -46,9 +46,9 @@ const Login = () => {
     if (loading) return;
 
     setLoading(true);
-    dispatch({ type: 'LOGIN_START' });
-
+    
     try {
+      dispatch({ type: 'LOGIN_START' });
       const res = await fetch(`${BASE_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -23,7 +23,7 @@ const authReducer = (state, action) => {
       return {
         token: true,
         role: action.payload.role,
-        user: action.payload.user, // Store user data
+        user: action.payload.user, 
         isLoading: false,
         error: null,
       };
@@ -35,7 +35,7 @@ const authReducer = (state, action) => {
       return {
         token: action.payload?.token || state.token,
         role: action.payload?.role || state.role,
-        user: action.payload?.user || state.user, // Preserve user data
+        user: action.payload?.user || state.user,
         isLoading: false,
         error: null,
       };
@@ -67,6 +67,7 @@ export const AuthContextProvider = ({ children }) => {
         const userRole = result.data?.role || result.role;
         const userName = result.data?.name || result.name;
         const userEmail = result.data?.email || result.email;
+        console.log('User profile fetched:', result.data);
 
         if (userRole) {
           dispatch({

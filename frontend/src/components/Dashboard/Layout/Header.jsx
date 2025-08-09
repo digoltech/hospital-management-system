@@ -13,6 +13,7 @@ import SearchBar from './Components/SearchBar';
 
 const Header = () => {
   const { role, token, user, isLoading, handleLogout } = useContext(authContext);
+  console.log(user)
   const [searchQuery, setSearchQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
