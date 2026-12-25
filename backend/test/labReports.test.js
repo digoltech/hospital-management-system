@@ -4,15 +4,20 @@ import test from "node:test";
 import express from "express";
 
 import {
+  buildCategorySeries,
+  buildLabBuckets,
   buildLabReportPath,
   escapeRegExp,
+  fillLabSeries,
   isValidPdfBuffer,
+  resolveLabGraphRange,
 } from "../src/controllers/labTestController.js";
 import {
   authenticate,
   authorize,
 } from "../src/middleware/auth/authMiddleware.js";
 import {
+  getLabGraphQuerySchema,
   getLabTestsQuerySchema,
   labTestIdParamSchema,
 } from "../src/middleware/validations/patientValidation.js";
@@ -119,4 +124,61 @@ test("lab report upload and download routes enforce role authorization", async (
     assert.equal(response.status, expected, `${method} ${route}`);
     await response.text();
   }
+});
+
+test("lab graph query validation and bucket helpers work accurately", () => {
+  assert.equal(getLabGraphQuerySchema.safeParse({}).success, true);
+  assert.equal(
+    getLabGraphQuerySchema.safeParse({ year: "2026" }).success,
+    true,
+  );
+  assert.equal(
+    getLabGraphQuerySchema.safeParse({
+      startDate: "2026-12-01",
+      endDate: "2026-12-10",
+    }).success,
+    true,
+  );
+  assert.equal(
+    getLabGraphQuerySchema.safeParse({ startDate: "2026-12-01" }).success,
+    false,
+  );
+  assert.equal(
+    getLabGraphQuerySchema.safeParse({
+      startDate: "2024-01-01",
+      endDate: "2025-01-01",
+    }).success,
+    false,
+  );
+
+  const yearRange = resolveLabGraphRange({ year: 2026 });
+  const yearBuckets = buildLabBuckets(yearRange);
+  assert.equal(yearBuckets.length, 12);
+
+  const series = fillLabSeries(yearBuckets, [
+    { _id: "2026-12", total: 3, pending: 1, completed: 2 },
+  ]);
+  assert.equal(series[0].total, 0);
+  assert.equal(series[11].completed, 2);
+  assert.equal(series[11].pending, 1);
+
+  const dayRange = resolveLabGraphRange({
+    startDate: "2026-12-01",
+    endDate: "2026-12-03",
+  });
+  const dayBuckets = buildLabBuckets(dayRange);
+  assert.equal(dayBuckets.length, 3);
+
+  const categorySeries = buildCategorySeries(
+    dayBuckets,
+    [
+      { _id: { date: "2026-12-01", testName: "CBC" }, count: 2 },
+      { _id: { date: "2026-12-03", testName: "Sugar" }, count: 1 },
+    ],
+    ["CBC", "Sugar"],
+  );
+  assert.deepEqual(categorySeries, [
+    { name: "CBC", data: [2, 0, 0] },
+    { name: "Sugar", data: [0, 0, 1] },
+  ]);
 });

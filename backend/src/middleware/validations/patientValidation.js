@@ -78,6 +78,14 @@ export const updateDiagnosisSchema = z.object({
     .optional(),
 });
 
+export const getPrescriptionsQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(10),
+    search: z.string().trim().max(100).optional(),
+  })
+  .strict({ message: "Unknown fields are not allowed" });
+
 export const getLabTestsQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).default(1),
@@ -92,3 +100,70 @@ export const labTestIdParamSchema = z
     testId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid lab test ID"),
   })
   .strict({ message: "Unknown fields are not allowed" });
+
+const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+const isValidIsoDate = (value) => {
+  if (!isoDateRegex.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+};
+
+const isoDateSchema = z
+  .string()
+  .trim()
+  .refine(isValidIsoDate, { message: "Date must be a valid YYYY-MM-DD value" });
+
+const MAX_LAB_RANGE_DAYS = 366;
+
+export const getLabGraphQuerySchema = z
+  .object({
+    year: z.coerce
+      .number()
+      .int("Year must be a whole number")
+      .min(2000, "Year must be 2000 or later")
+      .max(2100, "Year must be 2100 or earlier")
+      .optional(),
+    startDate: isoDateSchema.optional(),
+    endDate: isoDateSchema.optional(),
+  })
+  .strict({ message: "Unknown fields are not allowed" })
+  .superRefine((data, ctx) => {
+    const hasStart = Boolean(data.startDate);
+    const hasEnd = Boolean(data.endDate);
+
+    if (hasStart !== hasEnd) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [hasStart ? "endDate" : "startDate"],
+        message: "Both startDate and endDate must be provided together",
+      });
+      return;
+    }
+
+    if (hasStart && hasEnd) {
+      const start = new Date(`${data.startDate}T00:00:00.000Z`);
+      const end = new Date(`${data.endDate}T00:00:00.000Z`);
+      if (start > end) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["startDate"],
+          message: "startDate cannot be after endDate",
+        });
+        return;
+      }
+      const diffDays = Math.floor((end - start) / (24 * 60 * 60 * 1000)) + 1;
+      if (diffDays > MAX_LAB_RANGE_DAYS) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["endDate"],
+          message: `Date range cannot exceed ${MAX_LAB_RANGE_DAYS} days`,
+        });
+      }
+    }
+  });

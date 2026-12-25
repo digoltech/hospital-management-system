@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { FaDownload, FaEye, FaFlask, FaSearch, FaSyncAlt, FaUpload } from 'react-icons/fa';
+import { FaDownload, FaEye, FaFlask, FaPrint, FaSearch, FaSyncAlt, FaUpload } from 'react-icons/fa';
 
 import Loading from '../../../components/Loader/Loading';
 import { BASE_URL } from '../../../config';
@@ -60,8 +60,8 @@ const uploadLabReportFile = async (testId, file) => {
   return payload.data;
 };
 
-const openReportFile = async (item, download = false) => {
-  const query = download ? '?download=1' : '';
+const openReportFile = async (item, mode = 'view') => {
+  const query = mode === 'download' ? '?download=1' : '';
   const response = await fetch(`${BASE_URL}/patients/lab-tests/${item._id}/report${query}`, {
     credentials: 'include',
   });
@@ -74,7 +74,7 @@ const openReportFile = async (item, download = false) => {
   // eslint-disable-next-line no-undef
   const blobUrl = URL.createObjectURL(blob);
 
-  if (download) {
+  if (mode === 'download') {
     const safeName = (item.testName || 'lab_report')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
@@ -90,7 +90,17 @@ const openReportFile = async (item, download = false) => {
     if (!opened) {
       // eslint-disable-next-line no-undef
       URL.revokeObjectURL(blobUrl);
-      throw new Error('Please allow pop-ups to view the PDF report.');
+      throw new Error(
+        mode === 'print'
+          ? 'Please allow pop-ups to print the PDF report.'
+          : 'Please allow pop-ups to view the PDF report.'
+      );
+    }
+    if (mode === 'print') {
+      opened.addEventListener('load', () => {
+        opened.focus();
+        opened.print();
+      });
     }
   }
 
@@ -113,7 +123,7 @@ const StatusBadge = ({ status }) => {
   );
 };
 
-const LabTestRow = ({ item, uploadingId, onPickUpload, onView, onDownload }) => {
+const LabTestRow = ({ item, uploadingId, onPickUpload, onView, onDownload, onPrint }) => {
   const isUploading = uploadingId === item._id;
   const hasReport = Boolean(item.reportFile);
 
@@ -161,6 +171,14 @@ const LabTestRow = ({ item, uploadingId, onPickUpload, onView, onDownload }) => 
               >
                 <FaDownload className="h-3.5 w-3.5" />
                 Download PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => onPrint(item)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100"
+              >
+                <FaPrint className="h-3.5 w-3.5" />
+                Print
               </button>
             </>
           )}
@@ -262,7 +280,7 @@ const LabTestsTab = () => {
 
   const handleView = async (item) => {
     try {
-      await openReportFile(item, false);
+      await openReportFile(item, 'view');
     } catch (err) {
       toast.error(err.message || 'Failed to open PDF report');
     }
@@ -270,10 +288,18 @@ const LabTestsTab = () => {
 
   const handleDownload = async (item) => {
     try {
-      await openReportFile(item, true);
+      await openReportFile(item, 'download');
       toast.success('Lab report PDF downloaded');
     } catch (err) {
       toast.error(err.message || 'Failed to download PDF report');
+    }
+  };
+
+  const handlePrint = async (item) => {
+    try {
+      await openReportFile(item, 'print');
+    } catch (err) {
+      toast.error(err.message || 'Failed to print PDF report');
     }
   };
 
@@ -382,6 +408,7 @@ const LabTestsTab = () => {
                     onPickUpload={handlePickUpload}
                     onView={handleView}
                     onDownload={handleDownload}
+                    onPrint={handlePrint}
                   />
                 ))}
               </tbody>
