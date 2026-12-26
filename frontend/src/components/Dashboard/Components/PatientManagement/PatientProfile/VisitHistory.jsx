@@ -408,6 +408,7 @@ const VisitHistory = ({ visitHistory, patientId, onRefresh }) => {
         <DiagnosisModal
           diagnosis={selectedDiagnosis}
           onClose={() => setShowDiagnosisModal(false)}
+          onUpdate={onRefresh}
         />
       )}
 

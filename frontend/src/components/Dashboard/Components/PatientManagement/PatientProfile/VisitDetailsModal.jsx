@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import {
   FaCalendarDay,
+  FaDownload,
+  FaEye,
+  FaFilePdf,
   FaInfoCircle,
   FaMoneyBillWave,
   FaNotesMedical,
@@ -43,6 +46,43 @@ const VisitDetailsModal = ({ visitId, onClose }) => {
 
     fetchVisitDetails();
   }, [visitId]);
+
+  const openPrescriptionAttachment = async (diagnosisId, mode) => {
+    try {
+      const suffix = mode === 'download' ? '?download=1' : '';
+      const response = await fetch(
+        `${BASE_URL}/patients/diagnoses/${diagnosisId}/prescription${suffix}`,
+        { credentials: 'include' }
+      );
+      if (!response.ok) {
+        throw new Error('Failed to load prescription PDF');
+      }
+
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+
+      if (mode === 'download') {
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = `prescription_${diagnosisId}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
+        return;
+      }
+
+      const pdfWindow = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      if (!pdfWindow) {
+        window.URL.revokeObjectURL(blobUrl);
+        toast.error('Please allow pop-ups to view the prescription PDF.');
+        return;
+      }
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
+    } catch (error) {
+      toast.error(error.message || 'Failed to open prescription PDF');
+    }
+  };
 
   return (
     <div
@@ -169,6 +209,30 @@ const VisitDetailsModal = ({ visitId, onClose }) => {
                             <p className="text-sm text-gray-700 bg-gray-50 px-3 py-2 rounded border whitespace-pre-line">
                               {diagnosis.prescription || 'N/A'}
                             </p>
+                            {diagnosis.prescriptionFile && (
+                              <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700">
+                                  <FaFilePdf className="h-3.5 w-3.5 text-red-500" />
+                                  PDF Attached
+                                </span>
+                                <Button
+                                  onClick={() => openPrescriptionAttachment(diagnosis._id, 'view')}
+                                  title="View PDF"
+                                  variant="outline"
+                                  size="sm"
+                                  icon={<FaEye className="h-3 w-3" />}
+                                />
+                                <Button
+                                  onClick={() =>
+                                    openPrescriptionAttachment(diagnosis._id, 'download')
+                                  }
+                                  title="Download"
+                                  variant="success"
+                                  size="sm"
+                                  icon={<FaDownload className="h-3 w-3" />}
+                                />
+                              </div>
+                            )}
                           </div>
                           <div>
                             <label className="block text-sm font-semibold text-gray-800 mb-1">

@@ -24,7 +24,11 @@ import {
   getStatsByDate,
   getStatsByYear,
 } from "../controllers/patientSummaryController.js";
-import { getPrescriptions } from "../controllers/prescriptionController.js";
+import {
+  downloadPrescriptionAttachment,
+  getPrescriptions,
+  uploadPrescriptionAttachment,
+} from "../controllers/prescriptionController.js";
 import { authenticate, authorize } from "../middleware/auth/authMiddleware.js";
 import {
   addPatientSchema,
@@ -35,8 +39,10 @@ import {
   doctorAssignQuerySchema,
   updatePatientSchema,
   idParamSchema,
+  getPrescriptionsQuerySchema,
   getLabTestsQuerySchema,
   labTestIdParamSchema,
+  diagnosisIdParamSchema,
 } from "../middleware/validations/patientValidation.js";
 import {
   validateBody,
@@ -85,6 +91,34 @@ router.get(
   "/details",
   authorize("doctor", "receptionist", "labtechnician", "admin", "pharmacist"),
   getPatientDetails,
+);
+
+router.get(
+  "/prescriptions",
+  authorize("pharmacist", "admin", "doctor"),
+  validateQuery(getPrescriptionsQuerySchema, {
+    errorMessage: "Invalid prescription query parameters",
+  }),
+  getPrescriptions,
+);
+
+router.post(
+  "/diagnoses/:diagnosisId/prescription",
+  authorize("doctor", "admin"),
+  validateParams(diagnosisIdParamSchema, {
+    errorMessage: "Invalid diagnosis ID",
+  }),
+  express.raw({ type: "application/pdf", limit: "5mb" }),
+  uploadPrescriptionAttachment,
+);
+
+router.get(
+  "/diagnoses/:diagnosisId/prescription",
+  authorize("doctor", "pharmacist", "receptionist", "admin"),
+  validateParams(diagnosisIdParamSchema, {
+    errorMessage: "Invalid diagnosis ID",
+  }),
+  downloadPrescriptionAttachment,
 );
 
 router.get(

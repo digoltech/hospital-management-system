@@ -52,6 +52,35 @@ const diagnosisSchema = new mongoose.Schema({
   symptoms: { type: String },
   diagnosis: { type: String },
   prescription: { type: String, required: true },
+  prescriptionFile: {
+    type: String,
+    default: null,
+    validate: {
+      validator: function (v) {
+        if (!v) return true;
+        if (
+          /^\/api\/v1\/patients\/diagnoses\/[0-9a-fA-F]{24}\/prescription$/.test(
+            v,
+          )
+        ) {
+          return true;
+        }
+        return /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/.test(
+          v,
+        );
+      },
+      message: "Invalid URL format for prescription file",
+    },
+  },
+  prescriptionUploadedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    default: null,
+  },
+  prescriptionUploadedAt: {
+    type: Date,
+    default: null,
+  },
   labTests: [labTestSchema],
   notes: { type: String },
   diagnosedAt: { type: Date, default: Date.now },
